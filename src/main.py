@@ -40,7 +40,35 @@ def run_day(day: str, cfg: dict, st: Store, get_bar, fetch_list, trading_day) ->
         step(p, bar)
         st.save_position(pid, p)
 
-    # 2) 前営業日のシグナルを、この日の寄付きで買う
+    # 2a) 確認型: 前営業日までに「確認済み」になった銘柄を、この日の寄付きで買う
+    for c in st.armed():
+        if c["armed_day"] >= day:
+            continue
+        bar = get_bar(c["code"], day)
+        if bar is None:
+            continue
+        if is_locked(bar):
+            st.set_confirm(c["date"], c["code"], "unfilled", c["armed_day"]); continue
+        for rule in rules:
+            r2 = Rule(**{**rule.__dict__, "name": "確認 " + rule.name})
+            p = open_position(r2, c, bar, budget)
+            step(p, bar, is_entry_day=True)
+            st.add_position(p)
+        st.set_confirm(c["date"], c["code"], "entered", c["armed_day"]); log.append(f"確認型 買付 {c['name']} @{bar.open:,.0f}")
+
+    # 2b) 確認型の判定: シグナル翌営業日の終値がストップ高の終値を上回ったか
+    for c in st.unchecked_for_confirm():
+        if c["date"] >= day:
+            continue
+        bar = get_bar(c["code"], day)
+        if bar is None or not c.get("price"):
+            st.set_confirm(c["date"], c["code"], "nodata"); continue
+        if bar.close > c["price"]:
+            st.set_confirm(c["date"], c["code"], "armed", day); log.append(f"確認OK {c['name']}")
+        else:
+            st.set_confirm(c["date"], c["code"], "rejected", day)
+
+    # 2) 前営業日のシグナルを、この日の寄付きで買う（翌日型）
     for c in st.pending():
         if c["date"] >= day:
             continue
@@ -73,11 +101,26 @@ def run_day(day: str, cfg: dict, st: Store, get_bar, fetch_list, trading_day) ->
     return f"{day}: " + "; ".join(log)
 
 
+def add_benchmark(pos: list[dict], cfg: dict) -> None:
+    """各取引と同じ買付日〜売却日に、S&P500 ETF(2558)を同額持っていた場合の損益を付ける。"""
+    from .prices import get_bar
+    code = cfg.get("benchmark_code", "2558")
+    for p in pos:
+        p["bench_pnl"] = None
+        if not p.get("exit_date"):
+            continue
+        b0, b1 = get_bar(code, p["entry_date"]), get_bar(code, p["exit_date"])
+        if b0 and b1:
+            exit_px = b1.open if "翌寄" in (p.get("exit_reason") or "") or "窓" in (p.get("exit_reason") or "") else b1.close
+            p["bench_pnl"] = cfg["budget_yen"] * (exit_px / b0.open - 1)
+
+
 def export(cfg: dict, st: Store, out_dir: Path) -> None:
     """スプレッドシート転記用に CSV を書き出す（summary / trades / candidates）。"""
     import csv
     out_dir.mkdir(parents=True, exist_ok=True)
     pos = st.all_positions()
+    add_benchmark(pos, cfg)
     tables = {
         "summary": summarize(pos, cfg["tax_rate"]),
         "trades": [{k: (round(v, 1) if isinstance(v, float) else v) for k, v in p.items()

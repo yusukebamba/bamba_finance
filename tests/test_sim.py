@@ -107,7 +107,11 @@ def test_full_week():
         for d in ["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]:
             print(run_day(d, cfg, st, get_bar, fetch_list, lambda x: True))
         pos = st.all_positions()
-        assert len(pos) == 2 * len(cfg["rules"])           # 張り付きの1銘柄は不成立
+        base = [x for x in pos if not x["rule"].startswith("確認 ")]
+        conf = [x for x in pos if x["rule"].startswith("確認 ")]
+        assert len(base) == 2 * len(cfg["rules"])           # 張り付きの1銘柄は不成立
+        # 確認型: タイミーは翌日終値1780 > S高終値1615 → 12/15寄付きで買付。夢テックは450 < 500 で見送り
+        assert {x["code"] for x in conf} == {"215A"} and conf[0]["entry_date"] == "2026-12-15"
         statuses = {c["code"]: c["status"] for c in st.candidates()}
         assert statuses == {"215A": "entered", "1111": "entered", "2222": "unfilled"}
         print(daily_text(pos, "2026-12-16", cfg["tax_rate"]))

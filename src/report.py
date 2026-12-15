@@ -7,10 +7,12 @@ from collections import defaultdict
 def summarize(positions: list[dict], tax_rate: float) -> list[dict]:
     """ルール × 分類ごとの成績（決済済みのみ）。"""
     g = defaultdict(list)
+    bench = defaultdict(float)
     for p in positions:
         if p.get("exit_date"):
-            g[(p["rule"], p["category"])].append(p["pnl"])
-            g[(p["rule"], "全体")].append(p["pnl"])
+            for key in ((p["rule"], p["category"]), (p["rule"], "全体")):
+                g[key].append(p["pnl"])
+                bench[key] += p.get("bench_pnl") or 0
     rows = []
     for (rule, cat), pnls in sorted(g.items()):
         n, total = len(pnls), sum(pnls)
@@ -22,6 +24,7 @@ def summarize(positions: list[dict], tax_rate: float) -> list[dict]:
             "total_pnl": round(total),
             "after_tax": round(total * (1 - tax_rate) if total > 0 else total),
             "worst": round(min(pnls)), "best": round(max(pnls)),
+            "sp500_same_days": round(bench[(rule, cat)]),
         })
     return rows
 

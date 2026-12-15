@@ -18,7 +18,7 @@ def _load(code: str) -> dict[str, Bar]:
         return _cache[code]
     bars: dict[str, Bar] = {}
     try:
-        r = requests.get(URL.format(code=code), params={"range": "3mo", "interval": "1d"},
+        r = requests.get(URL.format(code=code), params={"range": "1y", "interval": "1d"},
                          headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
         time.sleep(0.5)
         res = r.json()["chart"]["result"][0]

@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS positions (
   id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT, open INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (date TEXT PRIMARY KEY, note TEXT);
+CREATE TABLE IF NOT EXISTS confirm (     -- 確認型: 翌日終値がS高終値を上回ったら、その次の日に買う
+  date TEXT, code TEXT, status TEXT, armed_day TEXT, PRIMARY KEY (date, code)
+);
 """
 
 
@@ -47,6 +50,21 @@ class Store:
 
     def candidates(self) -> list[dict]:
         return [dict(r) for r in self.db.execute("SELECT * FROM candidates ORDER BY date, code")]
+
+    # --- confirm（確認型エントリー）
+    def unchecked_for_confirm(self) -> list[dict]:
+        return [dict(r) for r in self.db.execute(
+            "SELECT c.* FROM candidates c LEFT JOIN confirm f ON c.date=f.date AND c.code=f.code "
+            "WHERE c.selected=1 AND f.date IS NULL")]
+
+    def set_confirm(self, date: str, code: str, status: str, armed_day: str | None = None) -> None:
+        self.db.execute("INSERT OR REPLACE INTO confirm VALUES (?,?,?,?)", (date, code, status, armed_day))
+        self.db.commit()
+
+    def armed(self) -> list[dict]:
+        return [dict(r) | {"armed_day": r["armed_day"]} for r in self.db.execute(
+            "SELECT c.*, f.armed_day FROM candidates c JOIN confirm f ON c.date=f.date AND c.code=f.code "
+            "WHERE f.status='armed'")]
 
     # --- positions
     def add_position(self, p: Position) -> None:

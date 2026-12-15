@@ -23,11 +23,14 @@ rules:
 source:
   # 直近のどれかの日別ページURL。ここからリンクをたどって目的の日付を探す
   seed_url: "https://kabu.kininew.net/stopdaka/8945.html"
-  max_fetch: 15            # 1回の探索で取得する最大ページ数
+  max_fetch: 40            # 1回の探索で取得する最大ページ数
   sleep_sec: 1.5           # アクセス間隔（相手サイトへの配慮）
 
 classifier:
   model: "claude-haiku-5-5"   # ANTHROPIC_API_KEY が無ければキーワード分類にフォールバック
 
 tax_rate: 0.20315
+
+# 比較用: 同じ期間に持っていた場合の損益を出す（2558 = MAXIS米国株式(S&P500)ETF）
+benchmark_code: "2558"
 
