@@ -1,0 +1,33 @@
+# ストップ高シミュレーター設定
+
+budget_yen: 50000          # 1銘柄あたりの架空投資額（S株想定で端数株OK）
+
+# 銘柄の選定条件
+selection:
+  close_limit_only: true   # 終値までストップ高(☆)の銘柄だけ。falseで一時S高も含む
+  exclude_dilution: true   # 第三者割当・新株予約権・MSCBなど希薄化材料を除外
+  exclude_tob: true        # TOB/MBO（価格が買付価格に張り付くので検証にならない）
+  max_price: null          # 例: 120 で「120円以下」だけ。null なら制限なし
+  categories: [A, B, C]    # A=業績・還元 / B=企業イベント / C=思惑・テーマ・不明
+
+# 出口ルール（全ルールを同じ銘柄に同時適用して比較する）
+rules:
+  - {name: "R1 +10%/-8%/5日",        kind: pct,  tp: 10,   sl: 8,    max_days: 5, mode: intraday}
+  - {name: "R1s +10%/-8%/5日(S株)",  kind: pct,  tp: 10,   sl: 8,    max_days: 5, mode: sutkabu}
+  - {name: "R2 +1000/-800円",        kind: yen,  tp: 1000, sl: 800,  max_days: 0, mode: intraday}
+  - {name: "R3 +800/-1000円",        kind: yen,  tp: 800,  sl: 1000, max_days: 0, mode: intraday}
+  - {name: "R4 5日放置",              kind: hold,                     max_days: 5, mode: intraday}
+  - {name: "R5 1日(寄→引)",           kind: hold,                     max_days: 1, mode: intraday}
+
+# ストップ高一覧の取得元（kabu.kininew.net の日別ページ）
+source:
+  # 直近のどれかの日別ページURL。ここからリンクをたどって目的の日付を探す
+  seed_url: "https://kabu.kininew.net/stopdaka/8945.html"
+  max_fetch: 15            # 1回の探索で取得する最大ページ数
+  sleep_sec: 1.5           # アクセス間隔（相手サイトへの配慮）
+
+classifier:
+  model: "claude-haiku-5-5"   # ANTHROPIC_API_KEY が無ければキーワード分類にフォールバック
+
+tax_rate: 0.20315
+
